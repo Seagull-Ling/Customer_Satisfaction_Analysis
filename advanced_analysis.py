@@ -7,7 +7,6 @@ from collections import Counter, defaultdict
 import re
 import os
 from datetime import datetime
-from litNlp.predict import SA_Model_Predict
 from setting import *
 
 plt.rcParams['font.sans-serif'] = ['SimHei']
@@ -20,6 +19,19 @@ def ensure_output_dir():
     if not os.path.exists(ADVANCED_OUTPUT_PATH):
         os.makedirs(ADVANCED_OUTPUT_PATH)
         print(f'{ADVANCED_OUTPUT_PATH} 文件夹已创建')
+
+
+def get_sentiment_model():
+    try:
+        from litNlp.predict import SA_Model_Predict
+        if os.path.exists(sa_model_path_m) and os.path.exists(tokenize_path):
+            return SA_Model_Predict(tokenize_path, sa_model_path_m, max_len=100)
+    except (ImportError, Exception):
+        pass
+    
+    from sentiment_analyzer import SimpleSentimentAnalyzer
+    print('警告: 使用基于规则的简单情感分析（litNlp或预训练模型不可用）')
+    return SimpleSentimentAnalyzer()
 
 
 def parse_date(post_time_str):
@@ -54,7 +66,7 @@ class SentimentTrendAnalyzer:
     
     def _load_model(self):
         if self.sa_model is None:
-            self.sa_model = SA_Model_Predict(tokenize_path, sa_model_path_m, max_len=100)
+            self.sa_model = get_sentiment_model()
         return self.sa_model
     
     def analyze_sentiment_trend(self):
