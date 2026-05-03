@@ -8,6 +8,12 @@ from setting import *
 from tqdm import tqdm
 import os
 
+try:
+    from advanced_analysis import run_all_advanced_analysis
+    ADVANCED_ANALYSIS_AVAILABLE = True
+except ImportError:
+    ADVANCED_ANALYSIS_AVAILABLE = False
+
 # 识别标点符号进行句子切分
 def doc2sentence(resource_text):
     # jieba 预热
@@ -44,8 +50,17 @@ def find_key_txt(data_list):
     print('{} 已经查找完成'.format(data_list[1]))
 
 if __name__ == '__main__':
+    print('='*60)
+    print('客户满意度分析系统启动')
+    print('='*60)
+    print()
+    
     # 情感分析模型训练
+    print('【阶段1】训练情感分析模型...')
     model_train()
+    print()
+    
+    print('【阶段2】处理文本数据...')
     with open('data/text_resource.txt', 'r', encoding='utf-8') as resource_text:
         resource_text = resource_text.readlines()
         # 整句切分
@@ -53,4 +68,21 @@ if __name__ == '__main__':
         # 主题句查询
         find_topic_sentence()
         # 主题情感极性可视化
+        print()
+        print('【阶段3】主题情感极性分析...')
         topic_sa_analysis()
+    
+    # 新增增强分析模块
+    if ADVANCED_ANALYSIS_AVAILABLE:
+        print()
+        print('【阶段4】增强分析模块...')
+        print('='*60)
+        run_all_advanced_analysis()
+    else:
+        print()
+        print('警告: 增强分析模块不可用，跳过高级分析')
+    
+    print()
+    print('='*60)
+    print('所有分析任务完成！')
+    print('='*60)
