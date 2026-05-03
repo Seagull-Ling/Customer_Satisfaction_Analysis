@@ -41,6 +41,19 @@ def parse_date(post_time_str):
     return None
 
 
+def safe_float_convert(value, default=3.0):
+    if pd.isna(value):
+        return default
+    try:
+        value_str = str(value).strip()
+        match = re.search(r'(\d+\.?\d*)', value_str)
+        if match:
+            return float(match.group(1))
+        return default
+    except (ValueError, TypeError):
+        return default
+
+
 def get_sentiment_category(score, positive_threshold=0.6, negative_threshold=0.4):
     if score >= positive_threshold:
         return '正面'
@@ -57,6 +70,7 @@ class SentimentTrendAnalyzer:
         self._preprocess_data()
     
     def _preprocess_data(self):
+        self.data['user_score'] = self.data['user_score'].apply(safe_float_convert)
         self.data['date'] = self.data['post_time'].apply(parse_date)
         self.data = self.data.dropna(subset=['date'])
         self.data['date'] = pd.to_datetime(self.data['date'])
@@ -549,7 +563,7 @@ class AnomalyDetector:
         print('  检测评分与情感不一致...')
         
         for idx, row in self.data.iterrows():
-            score = float(row['user_score'])
+            score = safe_float_convert(row['user_score'])
             sentiment = row['sentiment_score']
             content = row['content']
             user_name = row['user_name']
@@ -575,7 +589,7 @@ class AnomalyDetector:
         print('  检测极端评论...')
         
         for idx, row in self.data.iterrows():
-            score = float(row['user_score'])
+            score = safe_float_convert(row['user_score'])
             sentiment = row['sentiment_score']
             content = str(row['content'])
             user_name = row['user_name']
@@ -639,11 +653,11 @@ class AnomalyDetector:
             if count >= 3:
                 user_comments = self.data[self.data['user_name'] == user_name]
                 
-                avg_score = user_comments['user_score'].astype(float).mean()
+                avg_score = user_comments['user_score'].mean()
                 avg_sentiment = user_comments['sentiment_score'].mean()
                 
-                all_max_score = (user_comments['user_score'].astype(float) == 5.0).all()
-                all_min_score = (user_comments['user_score'].astype(float) <= 1.0).all()
+                all_max_score = (user_comments['user_score'] == 5.0).all()
+                all_min_score = (user_comments['user_score'] <= 1.0).all()
                 
                 if all_max_score and avg_sentiment > 0.9:
                     for idx, row in user_comments.iterrows():
@@ -652,7 +666,7 @@ class AnomalyDetector:
                             'user_name': user_name,
                             'anomaly_type': '疑似刷好评',
                             'severity': '高',
-                            'user_score': float(row['user_score']),
+                            'user_score': row['user_score'],
                             'sentiment_score': row['sentiment_score'],
                             'content': str(row['content'])[:200] + '...' if len(str(row['content'])) > 200 else str(row['content']),
                             'description': f'用户{user_name}发表{count}条评论，全部为满分且情感极高，疑似刷好评'
@@ -665,7 +679,7 @@ class AnomalyDetector:
                             'user_name': user_name,
                             'anomaly_type': '疑似恶意差评',
                             'severity': '高',
-                            'user_score': float(row['user_score']),
+                            'user_score': row['user_score'],
                             'sentiment_score': row['sentiment_score'],
                             'content': str(row['content'])[:200] + '...' if len(str(row['content'])) > 200 else str(row['content']),
                             'description': f'用户{user_name}发表{count}条评论，全部为低分且情感极低，疑似恶意差评'
