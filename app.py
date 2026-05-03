@@ -28,12 +28,17 @@ from setting import (
     embedding_dim, train_method, sa_model_path_m, tokenize_path
 )
 
+NEW_VECTORIZER_PATH = 'model_saved/tfidf_vectorizer.pkl'
+NEW_MODEL_PATH = 'model_saved/sentiment_model.pkl'
+
 @st.cache_resource
 def load_sa_model():
     try:
-        from litNlp.predict import SA_Model_Predict
-        if os.path.exists(sa_model_path_m) and os.path.exists(tokenize_path):
-            model = SA_Model_Predict(tokenize_path, sa_model_path_m, max_len=100)
+        from simple_sentiment_model import SimpleSentimentModel
+        model = SimpleSentimentModel()
+        
+        if os.path.exists(NEW_VECTORIZER_PATH) and os.path.exists(NEW_MODEL_PATH):
+            model.load(NEW_VECTORIZER_PATH, NEW_MODEL_PATH)
             return model
         else:
             return None
@@ -43,23 +48,24 @@ def load_sa_model():
 
 def train_sa_model():
     try:
-        from litNlp.train import SA_Model_Train
-        train_data = pd.read_csv('data/label_comment.csv')
-        train_data['text_cut'] = train_data['text'].apply(lambda x: " ".join(list(x)))
-        label = train_data['label']
-        train_data_text = train_data['text_cut']
+        from simple_sentiment_model import SimpleSentimentModel
         
-        model = SA_Model_Train(max_words, embedding_dim, maxlen, tokenize_path, sa_model_path_m, train_method)
-        model.train(train_data_text, label, num_classes=2, batch_size=256, epochs=2, verbose=1, evaluate=True)
+        model = SimpleSentimentModel()
+        results = model.train()
+        model.save(NEW_VECTORIZER_PATH, NEW_MODEL_PATH)
         
         return {
             'success': True,
-            'sample_count': len(train_data),
-            'model_path': sa_model_path_m,
-            'tokenizer_path': tokenize_path
+            'sample_count': results['total_samples'],
+            'train_samples': results['train_samples'],
+            'test_samples': results['test_samples'],
+            'accuracy': results['accuracy'],
+            'model_path': NEW_MODEL_PATH,
+            'vectorizer_path': NEW_VECTORIZER_PATH
         }
     except Exception as e:
-        return {'success': False, 'error': str(e)}
+        import traceback
+        return {'success': False, 'error': str(e), 'traceback': traceback.format_exc()}
 
 def predict_sentiment(model, texts):
     if model is None:
@@ -891,14 +897,14 @@ def show_dashboard(sa_model):
 def show_model_training():
     st.header("🤖 模型训练")
     
-    model_exists = os.path.exists(sa_model_path_m)
-    tokenizer_exists = os.path.exists(tokenize_path)
+    model_exists = os.path.exists(NEW_MODEL_PATH)
+    vectorizer_exists = os.path.exists(NEW_VECTORIZER_PATH)
     
     col1, col2 = st.columns(2)
     with col1:
         st.metric("模型文件状态", "✅ 存在" if model_exists else "❌ 不存在")
     with col2:
-        st.metric("Tokenizer 文件状态", "✅ 存在" if tokenizer_exists else "❌ 不存在")
+        st.metric("Vectorizer 文件状态", "✅ 存在" if vectorizer_exists else "❌ 不存在")
     
     st.markdown("---")
     
@@ -913,7 +919,7 @@ def show_model_training():
         label_dist = train_df['label'].value_counts()
         st.write("标签分布:")
         st.dataframe(pd.DataFrame({
-            '标签': label_dist.index,
+            '标签': ['正面' if l == 1 else '负面' for l in label_dist.index],
             '数量': label_dist.values,
             '占比': [f"{v/len(train_df)*100:.1f}%" for v in label_dist.values]
         }))
@@ -927,8 +933,8 @@ def show_model_training():
     
     st.subheader("模型配置")
     config_df = pd.DataFrame({
-        '参数': ['最大词数', 'Embedding 维度', '最大序列长度', '训练方法'],
-        '值': [max_words, embedding_dim, maxlen, train_method]
+        '参数': ['向量化方法', '分类器', '最大特征数', 'N-gram 范围'],
+        '值': ['TF-IDF', 'Logistic Regression', '10000', '(1, 2)']
     })
     st.dataframe(config_df)
     
@@ -938,7 +944,7 @@ def show_model_training():
     
     with col1:
         st.subheader("开始训练")
-        st.warning("⚠️ 模型训练可能需要几分钟时间，请耐心等待")
+        st.warning("⚠️ 模型训练可能需要几秒钟，请耐心等待")
         
         if st.button("🚀 开始训练模型", type="primary"):
             with st.spinner("正在训练模型..."):
@@ -946,29 +952,36 @@ def show_model_training():
                 
                 if result['success']:
                     st.success("✅ 模型训练完成！")
-                    st.write(f"- 训练样本数: {result['sample_count']}")
+                    st.write(f"- 总样本数: {result['sample_count']}")
+                    st.write(f"- 训练样本数: {result['train_samples']}")
+                    st.write(f"- 测试样本数: {result['test_samples']}")
+                    st.write(f"- 测试集准确率: {result['accuracy']:.4f} ({result['accuracy']*100:.2f}%)")
                     st.write(f"- 模型保存位置: {result['model_path']}")
-                    st.write(f"- Tokenizer 保存位置: {result['tokenizer_path']}")
+                    st.write(f"- Vectorizer 保存位置: {result['vectorizer_path']}")
                     
                     st.session_state.model_trained = True
                     st.balloons()
                 else:
                     st.error(f"❌ 训练失败: {result['error']}")
+                    if 'traceback' in result:
+                        with st.expander("查看详细错误信息"):
+                            st.code(result['traceback'])
     
     with col2:
         st.subheader("模型说明")
         st.markdown("""
-        **使用的模型: TextCNN**
+        **使用的模型: TF-IDF + Logistic Regression**
         
-        TextCNN 是一种用于文本分类的卷积神经网络，特点包括：
-        - 轻量高效，训练速度快
-        - 适合短文本分类任务
-        - 能够捕捉局部关键信息
+        这是一个基于传统机器学习的情感分类方案，特点包括：
+        - 训练速度快，无需 GPU
+        - 解释性强，效果稳定
+        - 适合中文短文本情感分类
         
-        **训练参数:**
-        - 批次大小: 256
-        - 训练轮数: 2
-        - 自动计算验证集准确率
+        **技术方案:**
+        - TF-IDF 向量化文本
+        - Logistic Regression 分类器
+        - 自动划分训练集和测试集
+        - 输出准确率和分类报告
         """)
 
 def show_real_time_analysis(sa_model):
