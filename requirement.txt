@@ -6,3 +6,5 @@ numpy
 pandas
 jieba
 tqdm
+seaborn
+matplotlib
