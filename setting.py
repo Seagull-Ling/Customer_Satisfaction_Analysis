@@ -42,3 +42,36 @@ sa_model_path_m = 'model_saved/model.h5'
 
 # 离线保存tokenizer
 tokenize_path = 'model_saved/tokenizer.pickle'
+
+# ==================== 增强分析模块配置 ====================
+# 增强分析结果输出目录
+ADVANCED_OUTPUT_PATH = 'advanced_analysis_results'
+
+# 情感分类阈值
+SENTIMENT_POSITIVE_THRESHOLD = 0.6
+SENTIMENT_NEGATIVE_THRESHOLD = 0.4
+
+# 用户分层配置
+USER_SEGMENT_CONFIG = {
+    'high_satisfaction_threshold': 0.7,
+    'high_score_threshold': 4.5,
+    'low_satisfaction_threshold': 0.4,
+    'low_score_threshold': 2.5,
+    'active_user_comment_count': 3
+}
+
+# 异常检测配置
+ANOMALY_DETECTION_CONFIG = {
+    'high_score_low_sentiment': {
+        'score_threshold': 4.5,
+        'sentiment_threshold': 0.3
+    },
+    'low_score_high_sentiment': {
+        'score_threshold': 2.0,
+        'sentiment_threshold': 0.7
+    },
+    'extreme_negative_words': ['垃圾', '恶心', '最差', '骗子', '再也不来', '投诉', '维权', '恶劣'],
+    'extreme_positive_words': ['完美', '无与伦比', '最好', '绝佳', '顶级', '一生推', '必去'],
+    'duplicate_min_length': 10,
+    'suspicious_review_count': 3
+}
